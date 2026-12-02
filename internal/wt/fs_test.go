@@ -229,3 +229,31 @@ func TestCopyTree_MissingEntriesInRealDirCopied(t *testing.T) {
 		t.Errorf("have.txt = %q, want checkout", got)
 	}
 }
+
+func TestCopyTree_SkipsNestedWorktree(t *testing.T) {
+	root := t.TempDir()
+	src := filepath.Join(root, ".claude")
+	wt := filepath.Join(src, "worktrees", "w1")
+	if err := os.MkdirAll(wt, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	for path, body := range map[string]string{
+		filepath.Join(src, "settings.json"): "{}",
+		filepath.Join(wt, ".git"):           "gitdir: x",
+		filepath.Join(wt, "big.bin"):        "x",
+	} {
+		if err := os.WriteFile(path, []byte(body), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	dst := filepath.Join(root, "out")
+	if err := CopyTree(src, dst); err != nil {
+		t.Fatalf("CopyTree: %v", err)
+	}
+	if !pathExists(filepath.Join(dst, "settings.json")) {
+		t.Error("settings.json not copied")
+	}
+	if pathExists(filepath.Join(dst, "worktrees", "w1")) {
+		t.Error("nested worktree w1 was copied")
+	}
+}

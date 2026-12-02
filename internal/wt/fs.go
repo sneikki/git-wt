@@ -65,14 +65,20 @@ func copyNew(src, dst string, info fs.FileInfo) error {
 	}
 }
 
-// copyEntries applies CopyTree to every entry of the src directory.
+// copyEntries applies CopyTree to every entry of the src directory. A nested
+// repository or worktree (a directory holding .git) is skipped: copying
+// .claude/ dragged its worktrees/ along, ~15 GB per new worktree.
 func copyEntries(src, dst string) error {
 	entries, err := os.ReadDir(src)
 	if err != nil {
 		return err
 	}
 	for _, entry := range entries {
-		if err := CopyTree(filepath.Join(src, entry.Name()), filepath.Join(dst, entry.Name())); err != nil {
+		from := filepath.Join(src, entry.Name())
+		if entry.IsDir() && pathExists(filepath.Join(from, ".git")) {
+			continue
+		}
+		if err := CopyTree(from, filepath.Join(dst, entry.Name())); err != nil {
 			return err
 		}
 	}
